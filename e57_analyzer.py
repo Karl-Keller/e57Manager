@@ -78,7 +78,23 @@ def analyze_e57(filepath: str) -> E57Analysis:
     file_size_mb = path.stat().st_size / (1024 * 1024)
     
     # Open the E57 file
-    e57 = pye57.E57(str(path))
+    try:
+        e57 = pye57.E57(str(path))
+    except pye57.libe57.E57Exception as e:
+        error_msg = str(e)
+        if "ErrorBadFileLength" in error_msg:
+            raise ValueError(
+                f"E57 file is truncated or corrupted. "
+                f"Header expects a larger file than exists on disk. "
+                f"Re-export from source software. Original error: {e}"
+            )
+        elif "ErrorBadCRC" in error_msg:
+            raise ValueError(
+                f"E57 file has CRC checksum errors (data corruption). "
+                f"Re-export or re-download the file. Original error: {e}"
+            )
+        else:
+            raise
     
     scan_count = e57.scan_count
     scans = []
@@ -100,11 +116,15 @@ def analyze_e57(filepath: str) -> E57Analysis:
         scan_info.point_count = header.point_count
         total_points += header.point_count
         
-        # Check for GUID and name
-        if hasattr(header, 'guid'):
+        # Check for GUID and name (use try/except as pye57 throws on missing)
+        try:
             scan_info.guid = header.guid
-        if hasattr(header, 'name'):
+        except Exception:
+            pass
+        try:
             scan_info.name = header.name
+        except Exception:
+            pass
             
         # Check available point fields
         point_fields = header.point_fields
@@ -130,22 +150,34 @@ def analyze_e57(filepath: str) -> E57Analysis:
         scan_info.has_color = all(f in point_fields for f in ['colorRed', 'colorGreen', 'colorBlue'])
         
         # Check for index bounds (strong indicator of structure)
-        if hasattr(header, 'rowMinimum') and hasattr(header, 'rowMaximum'):
+        # pye57 throws exceptions on missing elements, so use try/except
+        try:
             scan_info.row_bounds = (header.rowMinimum, header.rowMaximum)
-        if hasattr(header, 'columnMinimum') and hasattr(header, 'columnMaximum'):
+        except Exception:
+            pass
+        try:
             scan_info.column_bounds = (header.columnMinimum, header.columnMaximum)
+        except Exception:
+            pass
             
         # Check for transformation (indicates registration was done)
-        if hasattr(header, 'rotation') or hasattr(header, 'translation'):
+        try:
+            rot = header.rotation
             has_transforms = True
+        except Exception:
+            pass
+        try:
+            trans = header.translation
+            has_transforms = True
+        except Exception:
+            pass
             
         scans.append(scan_info)
     
     # Check for images
     try:
-        if hasattr(e57, 'image_count'):
-            has_images_global = e57.image_count > 0
-    except:
+        has_images_global = e57.image_count > 0
+    except Exception:
         pass
     
     # Classification logic

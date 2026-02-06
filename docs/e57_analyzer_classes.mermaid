@@ -1,0 +1,60 @@
+classDiagram
+    class E57Analysis {
+        +str filepath
+        +float file_size_mb
+        +int scan_count
+        +int total_points
+        +bool is_structured
+        +bool is_unified
+        +str classification
+        +str confidence
+        +list~str~ reasons
+        +list~ScanInfo~ scans
+        +str coordinate_system
+        +bool has_images
+        +bool has_transforms
+    }
+    
+    class ScanInfo {
+        +int index
+        +str guid
+        +str name
+        +int point_count
+        +bool has_row_index
+        +bool has_column_index
+        +bool has_spherical
+        +bool has_cartesian
+        +bool has_intensity
+        +bool has_color
+        +bool has_images
+        +tuple row_bounds
+        +tuple column_bounds
+    }
+    
+    class pye57_E57 {
+        +int scan_count
+        +int image_count
+        +get_header(index) ScanHeader
+        +read_scan(index) dict
+        +close()
+    }
+    
+    class ScanHeader {
+        +int point_count
+        +list point_fields
+        +str guid
+        +str name
+        +float rowMinimum
+        +float rowMaximum
+        +float columnMinimum
+        +float columnMaximum
+        +list rotation
+        +list translation
+    }
+    
+    E57Analysis "1" *-- "many" ScanInfo : contains
+    pye57_E57 "1" --> "many" ScanHeader : produces
+    
+    note for E57Analysis "Main output dataclass\nreturned by analyze_e57()"
+    note for ScanInfo "Per-scan metadata\nextracted from headers"
+    note for pye57_E57 "External library\nwraps libE57"

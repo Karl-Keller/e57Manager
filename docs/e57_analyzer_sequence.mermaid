@@ -1,0 +1,78 @@
+sequenceDiagram
+    autonumber
+    participant User
+    participant CLI as e57_analyzer.py
+    participant Analyzer as analyze_e57()
+    participant PyE57 as pye57.E57
+    participant Header as ScanHeader
+    participant Result as E57Analysis
+
+    User->>CLI: python e57_analyzer.py file.e57
+    CLI->>Analyzer: analyze_e57(filepath)
+    
+    Note over Analyzer: Validate file exists
+    Analyzer->>Analyzer: Check Path.exists()
+    
+    Analyzer->>PyE57: E57(filepath)
+    
+    alt File Corrupted
+        PyE57-->>Analyzer: E57Exception (BadFileLength/BadCRC)
+        Analyzer-->>CLI: ValueError with friendly message
+        CLI-->>User: Error: File truncated/corrupted
+    end
+    
+    PyE57-->>Analyzer: e57 object
+    Analyzer->>PyE57: scan_count
+    PyE57-->>Analyzer: number of Data3D elements
+    
+    loop For each scan (0 to scan_count-1)
+        Analyzer->>PyE57: get_header(i)
+        PyE57-->>Header: ScanHeader object
+        
+        Analyzer->>Header: point_count
+        Header-->>Analyzer: int
+        
+        Analyzer->>Header: point_fields
+        Header-->>Analyzer: list of field names
+        
+        Note over Analyzer: Check for structure indicators
+        Analyzer->>Analyzer: 'rowIndex' in point_fields?
+        Analyzer->>Analyzer: 'columnIndex' in point_fields?
+        
+        Analyzer->>Header: guid (try/except)
+        Analyzer->>Header: name (try/except)
+        Analyzer->>Header: rowMinimum/rowMaximum (try/except)
+        Analyzer->>Header: columnMinimum/columnMaximum (try/except)
+        Analyzer->>Header: rotation/translation (try/except)
+        
+        Analyzer->>Analyzer: Create ScanInfo dataclass
+    end
+    
+    Analyzer->>PyE57: image_count (try/except)
+    PyE57-->>Analyzer: int or exception
+    
+    Note over Analyzer: Classification Logic
+    
+    alt Single scan, no row/col indices
+        Analyzer->>Analyzer: classification = "unified"
+    else Single scan WITH row/col indices
+        Analyzer->>Analyzer: classification = "structured"
+    else Multiple scans, all have indices
+        Analyzer->>Analyzer: classification = "structured"
+    else Multiple scans, some missing indices
+        Analyzer->>Analyzer: classification = "structured" (partial)
+    end
+    
+    Analyzer->>PyE57: close()
+    
+    Analyzer->>Result: Create E57Analysis dataclass
+    Result-->>Analyzer: analysis object
+    Analyzer-->>CLI: E57Analysis
+    
+    alt --json flag
+        CLI->>CLI: json.dumps(analysis)
+        CLI-->>User: JSON output
+    else default
+        CLI->>CLI: print_analysis(analysis)
+        CLI-->>User: Formatted text output
+    end

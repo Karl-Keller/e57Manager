@@ -1,0 +1,36 @@
+flowchart TD
+    A[E57 File] --> B{File Valid?}
+    
+    B -->|No - Truncated| E1[Error: BadFileLength<br/>Re-export from source]
+    B -->|No - Corrupted| E2[Error: BadCRC<br/>Re-download file]
+    B -->|Yes| C[Read scan_count]
+    
+    C --> D{scan_count}
+    
+    D -->|1 scan| F{Has rowIndex or<br/>columnIndex?}
+    D -->|Multiple scans| G{All scans have<br/>row/col indices?}
+    
+    F -->|Yes| H[STRUCTURED<br/>Single Station<br/>High Confidence]
+    F -->|No| I{Has spherical<br/>coordinates?}
+    
+    I -->|Yes| J[UNIFIED<br/>Medium Confidence<br/>May be unstructured from source]
+    I -->|No| K[UNIFIED<br/>High Confidence]
+    
+    G -->|Yes| L{Has transforms?}
+    G -->|No| M{Some scans have<br/>indices?}
+    
+    L -->|Yes| N[STRUCTURED<br/>Registered<br/>High Confidence]
+    L -->|No| O[STRUCTURED<br/>Unregistered<br/>High Confidence]
+    
+    M -->|Yes| P[STRUCTURED<br/>Partial<br/>Medium Confidence]
+    M -->|No| Q[UNSTRUCTURED<br/>Low Confidence]
+    
+    style H fill:#22c55e,color:#fff
+    style N fill:#22c55e,color:#fff
+    style O fill:#22c55e,color:#fff
+    style P fill:#84cc16,color:#fff
+    style J fill:#f59e0b,color:#fff
+    style K fill:#f59e0b,color:#fff
+    style Q fill:#ef4444,color:#fff
+    style E1 fill:#dc2626,color:#fff
+    style E2 fill:#dc2626,color:#fff
